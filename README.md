@@ -15,5 +15,5 @@ again this coming Spring/Summer.
 completed the first few levels, but then circled back to automate them with
 `paramiko`. This is now on the back burner.
 
-- :sparkles: **ropemporium.com** - My current focus is on just the `x86_64`
+- :sparkles: **ropemporium.com** ✨ - My current focus is on just the `x86_64`
 challenges to master the fundamentals.
