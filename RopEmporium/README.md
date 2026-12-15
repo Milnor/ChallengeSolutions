@@ -17,4 +17,4 @@ Unlike challenge writeups, the `flake.nix` is vibe-coded. *Solo hablo un poco de
 
 ### x86_64
 
-- 2 out of 8
+- 3 out of 8

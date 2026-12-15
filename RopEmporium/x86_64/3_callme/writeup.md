@@ -321,7 +321,7 @@ need to be hardcoded into the ROP chain.
 ### Gadgets in Plain Sight
 
 This challenge is so beginner friendly that I didn't even need `ropper` to find
-gadgets. The call to `obdjump -d callme | less` I used to disassemble
+gadgets. The call to `objdump -d callme | less` I used to disassemble
 `usefulFunction` also gave me `usefulGadget` as a bonus.
 
 ```txt
@@ -440,3 +440,68 @@ was still 1 and there was still no segfault.
 
 At this point, blindly throwing a payload that *seems* correct does not cut it.
 We need `gdb` integration to inspect what is really going on under the hood.
+
+### GDB to Escape My Deadly Tunnel Vision
+
+The observant reader may already have spotted the flaw in my ROP chain, `Chain
+1`, above. It *seemed* right to me, but I remained stuck for a long while.
+
+Getting GDB debugging to work with PwnTools in my Nix Flakes environment was
+messy and I outsourced that bit to AI, which provided these lines in
+`exploit.py`:
+
+```python3
+context.terminal = ["tmux", "splitw", "-h"]
+
+gdbscript = """
+    break *0x4008f1
+    continue
+"""
+
+io = gdb.debug(BINARY, gdbscript=gdbscript)
+```
+
+For reasons presumably related to the Nix environment, I never got debugging to
+work directly in my `Terminator` terminal. Fortunately, invoking `tmux` from
+within `Terminator` allowed for `gdb` debugging with the program's output on the
+left and a `gdb` terminal on the right.
+
+The initial behavior I witnessed was `0xdeadbeefdeadbeef` would pop into `rdi`
+where I wanted it, but then a gadget address would end up in `rsi`. Oddly the
+gadget's execution would seem to partially recover with `0xd00df00dd00df00d` in
+`rdx`. Over and over I entered the commands `disassemble pwnme`,
+`next instruction`, `info registers`, and "examine 8 giant (i.e. 64-bit words)
+in hex starting at `rsp`:
+
+```gdb
+(gdb) disass pwnme
+(gdb) ni
+(gdb) i r
+(gdb) x/8gx $rsp
+```
+
+I tried reordering and even duplicating the `0xcafebabecafebabe` argument in the
+chain, but eventually it dawned on me: `usefulGadgets` was not a collection of
+three gadgets, each ending in `ret`; it was one big gadget that popped all three
+function parameters into place.
+
+When I restructured the ROP chain to call `pop rdi` (which included `pop rsi`
+and `pop rdx` before returning) with arguments one, two, and three following, it
+worked.
+
+The last big of output looked like this:
+
+```sh
+Thank you!
+callme_one() called correctly
+callme_two() called correctly
+ROPE{a_placeholder_32byte_flag!}
+
+Child exited with status 0
+[*] Got EOF while reading in interactive
+$
+```
+
+Like the other challenges, the flag was just a placeholder, but it felt more
+satisfying that you couldn't see it with just `cat`. Manipulating the `./callme`
+executable with ROP was essential to decrypt it.
