@@ -16,7 +16,7 @@ There is also a cryptic hint at the top of the
 > Consider why this might be the case.
 
 It's been a minute since I've written `x86_32` shellcode, but I think function
-parameters are passed on the stack. That does should fragile. In the `x86_64`
+parameters are passed on the stack. That does sound fragile. In the `x86_64`
 case, I don't know what pitfall he is alluding to. Perhaps the takeaway is to
 inject the `.got.plt` addresses after they are resolved rather than addresses of
 `call callme_one@plt`, etc?
@@ -74,7 +74,7 @@ Since the most significant two bytes aren't fair game for arbitrary values, we
 can only use the `dmesg` trick to verify offsets (by just overwriting the low
 order 5 or 6 bytes of the address) but not determine the offset with an
 arbitrarily large overwrite. OS Paging schemes vary, but 48-bit addresses where
-the high order 16 bits are are `0x0000` are common for 64-bit userspace Linux.
+the high order 16 bits are `0x0000` are common for 64-bit userspace Linux.
 
 See also [mm.rst](https://elixir.bootlin.com/linux/v7.3.4/source/Documentation/arch/x86/x86_64/mm.rst)
 in the kernel source documentation.
@@ -470,7 +470,7 @@ The initial behavior I witnessed was `0xdeadbeefdeadbeef` would pop into `rdi`
 where I wanted it, but then a gadget address would end up in `rsi`. Oddly the
 gadget's execution would seem to partially recover with `0xd00df00dd00df00d` in
 `rdx`. Over and over I entered the commands `disassemble pwnme`,
-`next instruction`, `info registers`, and "examine 8 giant (i.e. 64-bit words)
+`next instruction`, `info registers`, and "examine 8 giant (i.e. 64-bit) words
 in hex starting at `rsp`:
 
 ```gdb
@@ -489,7 +489,7 @@ When I restructured the ROP chain to call `pop rdi` (which included `pop rsi`
 and `pop rdx` before returning) with arguments one, two, and three following, it
 worked.
 
-The last big of output looked like this:
+The last bit of output looked like this:
 
 ```sh
 Thank you!
