@@ -25,6 +25,8 @@
       # Do NOT `pip install` into the Nix store. If you must pip, use a venv in $PWD.
       pythonEnv = pkgs.python3.withPackages (
         ps: with ps; [
+          mypy
+          pylint
           pwntools
           ropper
           #ROPGadget
@@ -33,6 +35,8 @@
           unicorn
           keystone-engine
           z3-solver
+          archinfo  # Needed for ropper semantic search
+          pyvex     # Needed for ropper semantic search
           ipython
           pip
           setuptools
