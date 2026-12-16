@@ -33,6 +33,8 @@
           unicorn
           keystone-engine
           z3-solver
+          archinfo  # Needed for ropper semantic search
+          pyvex     # Needed for ropper semantic search
           ipython
           pip
           setuptools
