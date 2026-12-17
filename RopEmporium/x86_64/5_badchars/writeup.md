@@ -168,7 +168,7 @@ $ echo $?
 I won't go so far as to claim that `ropper` is broken, because I could have
 made an error. For the time being I will just check gadget addresses for
 bad bytes with my eyeballs. Perhaps that flag only rules out gadget **code**
-with bad bytes and not bad bytes within the addresses at which they reside?
+with bad bytes and not bad bytes within the **addresses** at which they reside?
 
 To utilize our arbitrary write, we'll need `pop r12` and `pop r13` (or similar)
 along with a writeable location, possibly in the `.data` section like the
