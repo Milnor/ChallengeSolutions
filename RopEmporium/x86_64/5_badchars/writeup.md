@@ -30,6 +30,8 @@ that are taboo.
 
 ## Raw Materials
 
+### Strings and XOR'ing
+
 I ran `strings` on the binary, but nothing promising caught my eye. Then
 `rabin2 -z` yielded a single result:
 
@@ -121,8 +123,11 @@ bad bytes `2e`, `61`, `67`, or `78`.
 
 The fact that the `xor` instructions use a `BYTE PTR` in the destination
 operand is a little cumbersome; we can't XOR a string with a byte array all in
-just one or two passes. The nice thing about the `sub` gadget is that it
+just one or two passes. (Now I'm less excited about XOR'ing against
+"nonexistent".) The nice thing about the `sub` gadget; however, is that it
 provides another means of arbitrarily tweaking a byte of interest.
+
+### Chain Link Capacity
 
 One wonders how large a ROP chain we'll be able to use. To measure the length of
 the buffer overflow we are exploiting, I ran `strace ./badchars` and then held
@@ -136,3 +141,87 @@ read(0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 
 Apparently I fed it a string of 279 bytes, but the `write` syscall was prepared
 to accept up to 512. That is a generous buffer to work with.
+
+### More Gadgets
+
+We'll need additional gadgets without bad bytes. At this point, I don't yet
+trust ropper's `-b <bad bytes in hex>` flag, because
+`ropper -b 2E616778 -f badchars` yielded 103 gadgets, the same as when I omitted
+the `-b` option. To verify the flag had no effect -- as opposed to just
+truncating some gadgets but having the same number of them -- I did this:
+
+```sh
+$ ropper -b 2E616778 -f badchars > nobad.txt
+[INFO] Load gadgets for section: LOAD
+[LOAD] loading... 100%
+[LOAD] filtering badbytes... 100%
+[LOAD] removing double gadgets... 100%
+$ ropper -f badchars > withbad.txt
+[INFO] Load gadgets for section: LOAD
+[LOAD] loading... 100%
+[LOAD] removing double gadgets... 100%
+$ diff nobad.txt withbad.txt
+$ echo $?
+0
+```
+
+I won't go so far as to claim that `ropper` is broken, because I could have
+made an error. For the time being I will just check gadget addresses for
+bad bytes with my eyeballs. Perhaps that flag only rules out gadget **code**
+with bad bytes and not bad bytes within the addresses at which they reside?
+
+To utilize our arbitrary write, we'll need `pop r12` and `pop r13` (or similar)
+along with a writeable location, possibly in the `.data` section like the
+previous exercise. Then to manipulate safe bytes into bad bytes, we also hope
+to find `pop r14` and `rop r15` to setup our `xor` gadgets.
+
+```sh
+$ ropper -f badchars --search pop
+[INFO] Load gadgets for section: LOAD
+[LOAD] loading... 100%
+[LOAD] removing double gadgets... 100%
+[INFO] Searching for gadgets: pop
+
+[INFO] File: badchars
+0x000000000040069c: pop r12; pop r13; pop r14; pop r15; ret;
+0x000000000040069e: pop r13; pop r14; pop r15; ret;
+0x00000000004006a0: pop r14; pop r15; ret;
+0x00000000004006a2: pop r15; ret;
+0x000000000040057b: pop rbp; mov edi, 0x601038; jmp rax;
+0x000000000040057b: pop rbp; mov edi, 0x601038; jmp rax; nop dword ptr [rax + rax]; pop rbp; ret;
+0x00000000004005bd: pop rbp; mov edi, 0x601038; jmp rax; nop dword ptr [rax]; pop rbp; ret;
+0x000000000040069b: pop rbp; pop r12; pop r13; pop r14; pop r15; ret;
+0x000000000040069f: pop rbp; pop r14; pop r15; ret;
+0x0000000000400588: pop rbp; ret;
+0x00000000004006a3: pop rdi; ret;
+0x00000000004006a1: pop rsi; pop r15; ret;
+0x000000000040069d: pop rsp; pop r13; pop r14; pop r15; ret;
+```
+
+Let's take stock of which resisters I can `pop` addresses into and whether the
+gadget addresses contain bad bytes.
+
+| Address | Contains Bad Bytes? | Desireable Register(s) to Pop |
+| ---     | ---                 | ---                           |
+| 40069c  | No                  | r12, r13, r14, r15            |
+| 40069e  | No                  |      r13, r14, r15            |
+| 4006a0  | No                  |           r14, r15            |
+| 4006a2  | No                  |                r15            |
+
+The first four look like enough to meet our needs.
+
+### Where to Write?
+
+Once again `readelf -S badchars` offers us 16 bytes of writeable memory:
+
+```sh
+  [23] .data             PROGBITS         0000000000601028  00001028
+       0000000000000010  0000000000000000  WA       0     0     8
+  [24] .bss              NOBITS           0000000000601038  00001038
+       0000000000000008  0000000000000000  WA       0     0     1
+```
+
+## Building the Exploit
+
+With raw materials that appear sufficient to make this work, we'll piece
+together a ROP chain and document anything noteworthy that goes right or wrong.
