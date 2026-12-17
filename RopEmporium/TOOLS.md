@@ -12,7 +12,7 @@
 
 ### strings
 
-## [pwnTools](https://docs.pwntools.com/en/latest/)
+## [pwntools](https://docs.pwntools.com/en/latest/)
 
 There are two libraries:
 
