@@ -270,3 +270,84 @@ rdi            0x601028            6295592
 
 Success! Now if we can find readable addresses for the other characters in
 "flag.txt", we can theoretically complete the ROP chain and print the flag.
+
+## Bringing it to completion
+
+I found addresses for most of the remaining characters in the `.dynstr` section
+by manually scrolling `objdump -D fluff | less`. There wasn't an "x" in that
+section, but `grep`ing the `objdump` output for "78" helped me locate one in
+the `.interp` section.
+
+The theoretically correct ROP chain failed. The payload length was 712 bytes,
+but `strace ./fluff` revealed that the `read()` was only ingesting up to 512
+bytes. The chain is about 40% too big. I can remove the NULL terminator, because
+`.data` seemed to be zero initialized in previous exercises. I could probably
+hand tweak setting the two "t" characters in ".txt" to remove a call to gadget1.
+Alas, I need to cull 200 bytes.
+
+On a whim, I tried the easiest possible thing: commenting out
+`write_byte(null_addr, data + 8) +`. The gains were substantial; now the payload
+was only 640 bytes! A single `write_byte()` sequence added to the ROP chain was
+72 bytes. That gets us within 128 bytes of a usable solution.
+
+Every call to `zero_al()` includes 8 bytes of bloat, because the gadget includes
+an extraneous `pop rbp`.
+
+My next clever idea, after running `strings fluff` was to overwrite the symbol
+"fluff.c" since the first two letters could be left untouched. Sadly, further
+analysis with `objdump` and `readelf` led me to believe that the source file
+string doesn't actually get loaded from the ELF into the process address space.
+Why would it?
+
+Then I re-rean the program:
+
+```sh
+$ ./fluff
+fluff by ROP Emporium
+x86_64
+
+You know changing these strings means I have to rewrite my solutions...
+>
+```
+
+The string "fluff" gets printed to `stdout`. Could we overwrite "uff" with
+"ag.txt"? That would require fewer operations and a smaller ROP chain. Was it
+dynamically pulling the name "fluff" from `argv[0]` or was it hardcoded into
+`.rodata`? The latter, in the shared object:
+
+```sh
+$ rabin2 -z libfluff.so
+nth paddr      vaddr      len size section type  string
+―――――――――――――――――――――――――――――――――――――――――――――――――――――――
+0   0x000009e0 0x000009e0 21  22   .rodata ascii fluff by ROP Emporium
+1   0x000009f6 0x000009f6 7   8    .rodata ascii x86_64\n
+2   0x00000a00 0x00000a00 71  72   .rodata ascii You know changing these strings means I have to rewrite my solutions...
+3   0x00000a4b 0x00000a4b 10  11   .rodata ascii Thank you!
+4   0x00000a58 0x00000a58 24  25   .rodata ascii Failed to open file: %s\n
+```
+
+One bad idea that was easy to implement was just not zeroing the `al` register.
+On the plus side, it fit within exactly 512 bytes. On the negative side, the
+file it tried to open was not "flag.txt":
+
+```sh
+[*] Process './fluff' stopped with exit code 1 (pid 26063)
+Thank you!
+Failed to open file: _a5_
+[*] Got EOF while reading in interactive
+```
+
+---
+
+The `al` register did not need to be set twice to the letter "t", so I
+refactored the "txt" portion of the chain, reducing the payload to 592 bytes. I
+also suspect that when we enter the ROP chain, `rax` is likely 0, so we can trim
+one call to `zero_al()` for additional space savings. That reduced the payload
+to 576, still 64 bytes too many.
+
+Each call to `zero_al()` adds 16 bytes to the chain: one 8 byte address pointing
+to the `mov eax, 0; pop rbp; ret` gadget plus 8 bytes of junk for `pop rbp` to
+consume. There is an awkward workaround for this: it only requires basic
+arithmetic to tweak the addresses passed to `rbx` to accept the previous value
+in `al` as an offset to the correct letter. It ain't pretty, but should not be
+difficult to implement.
