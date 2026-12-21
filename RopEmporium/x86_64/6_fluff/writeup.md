@@ -278,6 +278,8 @@ Success! Now if we can find readable addresses for the other characters in
 
 ## Putting my ROP Chain on GLP-1 Meds
 
+<img width="768" height="512" alt="ROP Chain on GLP-1" src="https://github.com/user-attachments/assets/0f393323-9451-4033-bcc6-0eadeb6ecce1" />
+
 I found addresses for most of the remaining characters in the `.dynstr` section
 by manually scrolling `objdump -D fluff | less`. There wasn't an "x" in that
 section, but `grep`ing the `objdump` output for "78" helped me locate one in
@@ -366,7 +368,7 @@ tracks the current value of `al` in a global variable so that we can execute
 From a software engineering perspective, this solution feels dirty. With limited
 space for our shellcode, however, we didn't have room for nice.
 
-#### Table of ROP Chain Weight Loss
+#### Table Illustrating ROP Chain Weight Loss Progression
 
 | Payload Size (bytes) | Approach |
 | ---                  | ---      |
