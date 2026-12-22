@@ -2,8 +2,8 @@
 
 The [pivot](https://ropemporium.com/challenge/pivot.html) challenge looks like a
 big step up in difficulty. From the description it is clear that I will need to
-learn to stack pivot. It also sounds like I'll need to find an information leak
-to overcome ASLR. These are techniques I am aware of in an academic sense, but I
+learn to stack pivot. It also sounds like we'll need an information leak to
+overcome ASLR. These are techniques I am aware of in an academic sense, but I
 have no experience applying them.
 
 The six previous challenges only required the exploitation of a single buffer
@@ -64,7 +64,14 @@ Segmentation fault         (core dumped) strace ./pivot
 
 The first read accepts 256 bytes and the second just 64.
 
-## Command snippets, low-hanging fruit
+Reading the hints the binary prints to `stdout`, my working assumption is that
+at the first prompt we are not to attempt to gain execution; rather, we'll feed
+a ROP chain that is within bounds that we'll pivot to later. Then at the second
+prompt we'll leverage a buffer overflow vulnerability to inject a smaller ROP
+chain that -- by means I have yet to learn -- will execute the chain we've
+stashed away.
+
+## Investigating the Low-Hanging Fruit
 
 ### Verify ASLR
 
@@ -74,7 +81,8 @@ $ cat /proc/sys/kernel/randomize_va_space
 ```
 
 ASLR is fully enabled on my machine. When an exploit is run outside of `gdb`,
-protections are not artificially disabled.
+protections are not artificially disabled. I re-ran the `./pivot` binary a few
+times and found the pivot address was consistently `0x7ffff77fef10`.
 
 ### Checksec
 
@@ -247,9 +255,11 @@ Quite likely it is opening "flag.txt" and printing its contents.
 
 ## Beginning the Exploit
 
-The offset to one or both return pointers following the buffer overflow
-vulnerabilities in `pwnme` may well be the usual 40. We will still attempt to
-verify the offsets.
+The offset to the return pointer following the buffer overflow vulnerability in
+`pwnme` may well be the usual 40. We will still attempt to verify the offset.
+
+As in a previous writeup, I got garbage results with `pwn cyclic` and reverted
+back to the `dmesg` technique.
 
 ```sh
 $ sudo dmesg -C
@@ -275,5 +285,16 @@ sudo dmesg -t
 show_signal_msg: 4 callbacks suppressed
 pivot[6328]: segfault at a5858585858 ip 00000a5858585858 sp 00007ffd974c6dc0 error 14 likely on CPU 4 (core 4, socket 0)
 Code: Unable to access opcode bytes at 0xa585858582e.
-
 ```
+
+Exactly five "X" (0x58) bytes in the Instruction Pointer confirm the offset is
+still 40. That leaves only 24 bytes (64 - 40) for the little chain that
+redirects execution to the big chain. That sounds like exactly enough for two
+64-bit gadget addresses plus one 64-bit operand assuming one of the gadgets
+contains a `pop`.
+
+### Phase One
+
+We'll try this: (1) feed the first `read()` a placeholder of 256 bytes of "A"
+that presumably get stored at `0x7ffff77fef10`; (2) for the second `read()`,
+try pivoting to that address with the `pop rax` and `xchg rsp, rax` gadgets.
