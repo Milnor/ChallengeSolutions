@@ -459,7 +459,7 @@ student to read.
 *0x7ffff77fef10*. It worked, apparently, because it was unaffected by ASLR, but
 a better approach would be to fetch that address dynamically. PwnTools n00b that
 I am, I turned to YouTube and found an appropriate technique in
-[Pwntools Guide - Getting Started and Small Mistakes to avoid](https://www.youtube.com/watch?v=HUHeqqrx_iA) by Luke Perez at about 7:38.
+[Pwntools Guide - Getting Started and Small Mistakes to avoid](https://www.youtube.com/watch?v=HUHeqqrx_iA&t=458s) by Luke Perez at about 7:38.
 
 The final exploit in action:
 
