@@ -155,7 +155,7 @@
             elfutils # provides libelf
             stdenv.cc.cc.lib
           ];
-        runScript = "bash";
+        runScript = "python3 -c 'import ctypes, os; ctypes.CDLL(\"libc.so.6\").personality(0); os.execvp(\"bash\", [\"bash\"])'";
         profile = ''
           export DEBUGINFOD_URLS="''${DEBUGINFOD_URLS:-https://debuginfod.elfutils.org}"
           export PYTHONUNBUFFERED=1
