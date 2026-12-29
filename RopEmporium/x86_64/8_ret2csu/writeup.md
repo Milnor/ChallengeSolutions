@@ -341,3 +341,95 @@ parameters?
 
 Is there a location in the binary that contains a pointer to some throw away
 function or perhaps just a `ret`?
+
+I Googled "how to use radare 2 to find addresses of pointers within a binary"
+and learned this paradigm:
+
+```sh
+$ r2 -AA ./ret2csu
+HINT: Relocs not applied, some references may not resolve: use -e bin.relocs.apply=true
+INFO: Analyze all flags starting with sym. and entry0 (aa)
+INFO: Analyze imports (af@@@i)
+INFO: Name local plt stubs from their got relocs (anal.plt)
+INFO: Analyze entrypoint (af@ entry0)
+INFO: Analyze symbols (af@@@s)
+INFO: Running plugin pre-analysis hooks
+INFO: Analyze all functions arguments/locals (afva@@F)
+INFO: Analyze function calls (aac)
+INFO: Analyze len bytes of instructions for references (aar)
+INFO: Finding and parsing C++ vtables (avrr)
+INFO: Analyzing methods (af @@ method.*)
+INFO: Recovering local variables (afva@@@F)
+INFO: Type matching analysis for all functions (aaft)
+INFO: Propagate noreturn information (aanr)
+INFO: Scanning for strings constructed in code (/azs)
+INFO: Finding function preludes (aap)
+INFO: Enable types.constraint for experimental type propagation
+INFO: Running plugin post-analysis hooks
+ -- Pass '-j' to rabin2 to get the information of the binary in JSON format.
+[0x00400520]> ax~DATA
+              sym.deregister_tm_clones+1 0x400561 > DATA:r-- > 0x601038 loc._edata
+              sym.deregister_tm_clones+6 0x400566 > DATA:r-- > 0x601038 loc._edata
+             sym.deregister_tm_clones+28 0x40057c > DATA:r-- > 0x601038 loc._edata
+                  sym.register_tm_clones 0x400590 > DATA:r-- > 0x601038 loc._edata
+                sym.register_tm_clones+6 0x400596 > DATA:r-- > 0x601038 loc._edata
+               sym.register_tm_clones+46 0x4005be > DATA:r-- > 0x601038 loc._edata
+               sym.__do_global_dtors_aux 0x4005d0 > DATA:r-- > 0x601038 loc._edata
+                          entry.fini0+18 0x4005e2 > DATA:-w- > 0x601038 loc._edata
+                  sym.__libc_csu_init+11 0x40064b > DATA:r-- > 0x600df0 segment.LOAD1
+                  sym.__libc_csu_init+19 0x400653 > DATA:r-- > 0x600df8 obj.__do_global_dtors_aux_fini_array_entry
+```
+
+Without the `~DATA` regex filter, there are many more marked CODE, ICOD, or
+CALL. First we'll take a look at whether the pointers to 0x601038, 0x600df0, or
+0x600df8 are helpful.
+
+I fumbled around a bit, but then `objdump -M intel -D ret2csu | grep <address>`
+cleared things up slightly:
+
+1. `# 601038 <__TMC_END__>`
+
+2. `# 600df0 <__frame_dummy_init_array_entry>`
+
+3. `# 600df8 <__do_global_dtors_aux_fini_array_entry>`
+
+I don't know their utility, but now we at least have names for those locations.
+
+```
+                        section..init+14 0x4004de > CODE:--x > 0x4004e2 section..init+18
+                          section..plt+6 0x4004f6 > CODE:--x > 0x601010 section..got.plt+16
+                           sym.imp.pwnme 0x400500 > CODE:--x > 0x601018 reloc.pwnme
+                        sym.imp.pwnme+11 0x40050b > CODE:--x > 0x4004f0 section..plt
+                         sym.imp.ret2win 0x400510 > CODE:--x > 0x601020 reloc.ret2win
+                      sym.imp.ret2win+11 0x40051b > CODE:--x > 0x4004f0 section..plt
+                               entry0+15 0x40052f > ICOD:r-- > 0x4006b0 sym.__libc_csu_fini
+```
+
+```
+[0x00400520]> p/ 4006b4
+ERROR: Invalid `/` subcommand, try `p?`
+[0x00400520]> p/ 0x4006b4
+ERROR: Invalid `/` subcommand, try `p?`
+[0x00400520]> v/ 0x4006b4
+Usage: v[*i]
+| v             open visual panels
+| v test        load saved layout with name test
+| ve [fg] [bg]  define foreground and background for current panel
+| v. [file]     load visual script (also known as slides)
+| v= test       save current layout with name test
+| vi test       open the file test in 'cfg.editor'
+[0x00400520]> /V8 0x4006b4
+| /V[1248] min max  look for an `cfg.bigendian` 32bit value in range
+[0x00400520]> /V8 0x400600 0x4006ff
+INFO: hits: 0
+INFO: hits: 2
+INFO: hits: 3
+INFO: hits: 0
+0x600df0: 0x400600
+0x600e48: 0x4006b4
+0x4001a0: 0x4006c4
+0x4001a8: 0x4006c4
+0x4003b0: 0x4006b4
+[0x00400520]>
+
+```
