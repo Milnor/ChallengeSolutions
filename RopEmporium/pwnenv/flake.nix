@@ -60,6 +60,7 @@
         # --- toolchain / 32-bit compile ---
         gcc_multi # gcc -m32
         binutils
+        armSoftCross.buildPackages.binutils
         patchelf
         gnumake
         cmake
