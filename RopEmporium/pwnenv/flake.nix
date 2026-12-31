@@ -21,6 +21,13 @@
         config.allowUnfree = false; # Ghidra/Cutter/pwntools are free
       };
 
+      armSoftCross = import nixpkgs {
+        inherit system;
+        crossSystem = {
+          config = "armv5tel-unknown-linux-gnueabi";
+        };
+      };
+
       # One Python so pwntools, capstone, unicorn, keystone, z3 share a site-packages.
       # Do NOT `pip install` into the Nix store. If you must pip, use a venv in $PWD.
       pythonEnv = pkgs.python3.withPackages (
@@ -29,7 +36,6 @@
           pylint
           pwntools
           ropper
-          #ROPGadget
           ropgadget
           capstone
           unicorn
@@ -52,10 +58,9 @@
         pythonEnv
 
         # --- toolchain / 32-bit compile ---
-        #gcc
         gcc_multi # gcc -m32
-        #glibc_multi
         binutils
+        armSoftCross.buildPackages.binutils
         patchelf
         gnumake
         cmake
@@ -75,14 +80,13 @@
         checksec
         pwninit
         one_gadget
-        #seccomp-tools
         man
         man-pages
         man-pages-posix
         groff
         less
 
-        terminator # Will this fix gdb inside pwntools?
+        terminator
 
         # --- reverse engineering ---
         radare2 # r2, ragg2, rasm2, rax2, rabin2
@@ -90,7 +94,6 @@
         cutter
         ghidra
         jdk21 # Ghidra's wrapper usually pins a JDK; this covers `java` in PATH
-        #ropper
         # ROPgadget is on PATH via pythonEnv
 
         # --- pwn workflow ---
@@ -162,6 +165,9 @@
           export LANG="''${LANG:-C.UTF-8}"
           export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
           export NIX_SSL_CERT_FILE="$SSL_CERT_FILE"
+
+          # Lets qemu-arm automatically find /lib/ld-linux.so.3 and libc.so.6
+          export QEMU_LD_PREFIX="${armSoftCross.stdenv.cc.libc}"
 
           export NIX_LDFLAGS="''${NIX_LDFLAGS:-} --no-warn-search-mismatch"
 
